@@ -87,6 +87,32 @@ async function loadSchemaAndSidebar() {
   });
 }
 
+const SECTION_BACKGROUNDS = {
+  overview: { image: "/images/bg-overview.jpg", pos: "center 65%" },
+  TEAMS: { image: "/images/bg-teams.jpg", pos: "center 65%" },
+  PLAYERS: { image: "/images/bg-squad.jpg", pos: "right 70%" },
+  COACHES: { image: "/images/bg-coaches.jpg", pos: "right 65%" },
+  VENUES: { image: "/images/bg-venues.jpg", pos: "center 65%" },
+  TOURNAMENT: { image: "/images/bg-tournament.jpg", pos: "right 60%" },
+  SERIES: { image: "/images/bg-series.jpg", pos: "right 68%" },
+  MATCHES: { image: "/images/bg-matches.jpg", pos: "center 72%" },
+  INNINGS: { image: "/images/bg-innings.svg", pos: "center bottom" },
+  BATTING_STATS: { image: "/images/bg-stats.jpg", pos: "right 75%" },
+  BOWLING_STATS: { image: "/images/bg-bowling.jpg", pos: "right 65%" },
+  FIELDING_STATS: { image: "/images/bg-fielding.svg", pos: "center bottom" },
+  TEAM_MATCHES: { image: "/images/bg-team-matches.jpg", pos: "center 62%" },
+  PLAYER_SERIES: { image: "/images/bg-player-series.jpg", pos: "right 68%" },
+  PLAYER_MATCHES: { image: "/images/bg-relations.jpg", pos: "center 70%" },
+};
+
+function applySectionBackground(key) {
+  const main = document.querySelector(".main-content");
+  if (!main) return;
+  const theme = SECTION_BACKGROUNDS[key] || SECTION_BACKGROUNDS.overview;
+  main.style.setProperty("--section-bg", `url("${theme.image}")`);
+  main.style.setProperty("--section-pos", theme.pos);
+}
+
 function setActiveNav({ view, table = null }) {
   document.querySelectorAll(".nav-item").forEach((btn) => {
     const match =
@@ -99,6 +125,7 @@ function setActiveNav({ view, table = null }) {
   el("tableView").classList.toggle("active", view === "table");
   state.activeView = view;
   state.activeTable = table;
+  applySectionBackground(view === "table" && table ? table : view);
 }
 
 async function loadOverview() {

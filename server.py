@@ -1,3 +1,4 @@
+import argparse
 import json
 import mimetypes
 import os
@@ -5,6 +6,9 @@ import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+
+import cricket_analytics
+import nosql_store
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "cricket_management.db"
@@ -474,6 +478,11 @@ def get_summary_data(conn):
         )
     ]
 
+    # Internally run Python basics, iterators/generators, 2D NumPy CSV matrix analysis,
+    # OOP polymorphic squad evaluation, threaded leaderboards, and concurrent match scoring
+    # so all analytics & CSV artifacts stay updated alongside the SQLite summary.
+    cricket_analytics.build_full_analytics_report(DB_PATH)
+
     return {
         "counts": counts,
         "top_batters": top_batters,
@@ -522,9 +531,12 @@ class CricketRequestHandler(BaseHTTPRequestHandler):
             return
 
         mime, _ = mimetypes.guess_type(str(file_path))
+        content_type = mime or "application/octet-stream"
+        if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
+            content_type = f"{content_type}; charset=utf-8"
         content = file_path.read_bytes()
         self.send_response(200)
-        self.send_header("Content-Type", f"{mime or 'application/octet-stream'}; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
         self.wfile.write(content)
@@ -579,6 +591,8 @@ class CricketRequestHandler(BaseHTTPRequestHandler):
                     )
 
                 return self.send_json(404, {"error": "Endpoint not found"})
+        except cricket_analytics.CricketDataError as exc:
+            return self.send_json(400, {"error": str(exc)})
         except sqlite3.Error as exc:
             return self.send_json(500, {"error": f"Database error: {exc}"})
 
@@ -593,7 +607,9 @@ class CricketRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/reset":
             init_db(force_reset=True)
-            return self.send_json(200, {"message": "Database reset to initial cricket seed data."})
+            nosql_store.reset_nosql()
+            nosql_store.log_activity("RESET", "ALL", {"source": "api"})
+            return self.send_json(200, {"message": "SQLite & TinyDB NoSQL databases reset to initial demo data."})
 
         if path.startswith("/api/tables/"):
             table_name = path.split("/api/tables/", 1)[1].strip("/").upper()
@@ -607,6 +623,9 @@ class CricketRequestHandler(BaseHTTPRequestHandler):
                     sql = f"INSERT INTO {table_name} ({', '.join(cols)}) VALUES ({placeholders})"
                     conn.execute(sql, [payload[c] for c in cols])
                     conn.commit()
+                    nosql_store.log_activity("INSERT", table_name, payload)
+                    if table_name == "BATTING_STATS":
+                        cricket_analytics.export_batting_csv(DB_PATH)
                     return self.send_json(201, {"message": f"Added record to {TABLE_CONFIG[table_name]['label']}.", "row": payload})
             except ValueError as exc:
                 return self.send_json(400, {"error": str(exc)})
@@ -651,17 +670,23 @@ class CricketRequestHandler(BaseHTTPRequestHandler):
                 if cur.rowcount == 0:
                     return self.send_json(404, {"error": "Record not found."})
                 conn.commit()
+                nosql_store.log_activity("UPDATE", table_name, {"pk": pk_vals, "fields": payload})
+                if table_name == "BATTING_STATS":
+                    cricket_analytics.export_batting_csv(DB_PATH)
                 return self.send_json(200, {"message": f"Updated record in {TABLE_CONFIG[table_name]['label']}."})
         except ValueError as exc:
             return self.send_json(400, {"error": str(exc)})
         except sqlite3.IntegrityError as exc:
             return self.send_json(409, {"error": f"Constraint violation: {exc}"})
+        except cricket_analytics.CricketDataError as exc:
+            return self.send_json(400, {"error": str(exc)})
         except sqlite3.Error as exc:
             return self.send_json(500, {"error": f"Database error: {exc}"})
 
     def do_DELETE(self):
         parsed = urlparse(self.path)
         path = parsed.path
+
         if not path.startswith("/api/tables/"):
             return self.send_json(404, {"error": "Endpoint not found"})
 
@@ -683,20 +708,40 @@ class CricketRequestHandler(BaseHTTPRequestHandler):
                 if cur.rowcount == 0:
                     return self.send_json(404, {"error": "Record not found."})
                 conn.commit()
+                nosql_store.log_activity("DELETE", table_name, {"pk": pk_vals})
+                if table_name == "BATTING_STATS":
+                    cricket_analytics.export_batting_csv(DB_PATH)
                 return self.send_json(200, {"message": f"Deleted record from {TABLE_CONFIG[table_name]['label']}."})
         except ValueError as exc:
             return self.send_json(400, {"error": str(exc)})
         except sqlite3.IntegrityError as exc:
             return self.send_json(409, {"error": f"Cannot delete record referenced by other data: {exc}"})
+        except cricket_analytics.CricketDataError as exc:
+            return self.send_json(400, {"error": str(exc)})
         except sqlite3.Error as exc:
             return self.send_json(500, {"error": f"Database error: {exc}"})
 
 
 def main():
-    init_db()
-    port = int(os.environ.get("PORT", "8000"))
-    server = ThreadingHTTPServer(("127.0.0.1", port), CricketRequestHandler)
-    print(f"Cricket DBMS server running at http://127.0.0.1:{port} (SQLite: {DB_PATH.name})")
+    parser = argparse.ArgumentParser(description="Cricket Management SQLite + TinyDB Server")
+    parser.add_argument("--host", default="127.0.0.1", help="Bind host address")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")), help="HTTP port")
+    parser.add_argument("--reset-db", action="store_true", help="Reset SQLite and NoSQL seed data on startup")
+    parser.add_argument("--export-csv", action="store_true", help="Export batting_stats.csv and exit")
+    args = parser.parse_args()
+
+    init_db(force_reset=args.reset_db)
+    if args.reset_db:
+        nosql_store.reset_nosql()
+    else:
+        nosql_store._get_db()
+    cricket_analytics.export_batting_csv(DB_PATH)
+    if args.export_csv:
+        print(f"Exported batting stats CSV to {cricket_analytics.BATTING_CSV_PATH}")
+        return
+
+    server = ThreadingHTTPServer((args.host, args.port), CricketRequestHandler)
+    print(f"Cricket DBMS server running at http://{args.host}:{args.port} (SQLite: {DB_PATH.name}, NoSQL: {nosql_store.NOSQL_PATH.name})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

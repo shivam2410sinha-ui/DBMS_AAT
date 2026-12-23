@@ -1,0 +1,80 @@
+{
+  "_default": {
+    "1": {
+      "title": "Wankhede Evening Pitch Report",
+      "category": "Pitch Report",
+      "match_id": 501,
+      "player_name": "",
+      "notes": "True bounce early on with seam movement under lights; chasing favored due to dew.",
+      "tags": [
+        "mumbai",
+        "pace",
+        "dew",
+        "odi"
+      ],
+      "metrics": {
+        "expected_par_score": 295,
+        "spin_rating": "6/10"
+      },
+      "created_at": "2025-01-15"
+    },
+    "2": {
+      "title": "Jasprit Bumrah Death-Overs Scouting",
+      "category": "Scouting Note",
+      "match_id": 501,
+      "player_name": "Jasprit Bumrah",
+      "notes": "Consistent yorker execution in overs 41-50; slower bouncer effective into the pitch.",
+      "tags": [
+        "india",
+        "yorker",
+        "death-overs"
+      ],
+      "metrics": {
+        "dot_ball_pct": 48.5,
+        "avg_speed_kph": 141.2
+      },
+      "created_at": "2025-01-16"
+    },
+    "3": {
+      "title": "Ahmedabad Test Turning Point",
+      "category": "Match Highlight",
+      "match_id": 502,
+      "player_name": "Ravindra Jadeja",
+      "notes": "6-wicket fourth-innings spell exploiting rough outside off stump sealed a 112-run win.",
+      "tags": [
+        "test",
+        "spin",
+        "match-winner"
+      ],
+      "metrics": {
+        "wickets": 6,
+        "maidens": 6
+      },
+      "created_at": "2025-01-22"
+    },
+    "4": {
+      "category": "Activity Log",
+      "action": "INSERT",
+      "table": "PLAYERS",
+      "details": {
+        "Player_Name": "Internal Test Player",
+        "Nationality": "Indian",
+        "Role": "Batsman",
+        "Team_Id": 1,
+        "Player_Id": 113
+      },
+      "timestamp": "2026-12-23T16:06:24"
+    },
+    "5": {
+      "category": "Activity Log",
+      "action": "DELETE",
+      "table": "PLAYERS",
+      "details": {
+        "pk": [
+          113
+        ]
+      },
+      "timestamp": "2026-12-23T16:06:24"
+    }
+  }
+}
